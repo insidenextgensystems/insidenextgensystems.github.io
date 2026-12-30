@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 4: Why AI Needs GPUs</title>
+<meta name="description" content="Race your computer's two chips, then starve the winner.">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#1B1D20;--panel:#24272B;--white:#F1EDE4;--soft:#B4B8BE;--dim:#666C74;--amber:#FFB52E;--green:#56D3A3;--red:#FF9A86}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--white);font:20px/1.5 'Patrick Hand',system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:44px;line-height:1.1;font-weight:400;margin:0 0 12px}
+h2{font-size:30px;font-weight:400;margin:0 0 8px}
+p{margin:0 0 14px}
+.soft{color:var(--soft)}
+.amber{color:var(--amber)}.green{color:var(--green)}
+section{margin-top:28px;padding:22px 24px;background:var(--panel);border:2px solid var(--dim);border-radius:14px 5px 16px 4px/5px 15px 4px 14px}
+button{font:inherit;color:var(--paper);background:var(--amber);border:0;padding:8px 20px;border-radius:10px 4px 12px 5px;cursor:pointer}
+button:disabled{background:var(--dim);color:var(--white);cursor:not-allowed}
+button.plain{background:transparent;color:var(--white);border:2px solid var(--soft)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--green);outline-offset:3px}
+input,textarea{font:500 16px/1.5 'JetBrains Mono',monospace;color:var(--white);background:var(--paper);border:2px solid var(--dim);border-radius:6px;padding:8px 10px}
+input{width:120px}textarea{width:100%;min-height:76px;resize:vertical}
+label{display:block;margin-bottom:6px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px}
+.num{font-family:'JetBrains Mono',monospace;font-weight:500}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;margin:18px 0 6px}
+.stats .num{display:block;font-size:26px}
+.out{min-height:60px;margin-top:14px;padding:12px;background:var(--paper);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}
+.bar{height:10px;background:var(--paper);border-radius:5px;overflow:hidden;margin-top:12px}.bar div{height:100%;width:0;background:var(--amber)}
+svg{display:block;width:100%;height:auto;margin-top:14px}
+svg text{font:500 12px 'JetBrains Mono',monospace;fill:var(--soft)}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:18px}
+th{font-weight:400;text-align:left;color:var(--soft)}th,td{padding:8px 10px 8px 0;border-bottom:1px solid var(--dim)}
+.err{color:var(--red);min-height:1.5em;margin:8px 0 0}
+a{color:var(--green)}
+@media (max-width:480px){h1{font-size:34px}section{padding:18px 16px}}
+
+input.wide{width:100%}select{font:500 16px/1.5 'JetBrains Mono',monospace;color:var(--white);background:var(--paper);border:2px solid var(--dim);border-radius:6px;padding:8px 10px;max-width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}.chip{font:500 18px/1.3 'JetBrains Mono',monospace;background:var(--paper);border:2px solid var(--amber);border-radius:8px 3px 9px 4px;padding:6px 9px;white-space:pre;text-align:center}
+.chip small{display:block;font-size:12px;color:var(--soft)}.chip.part{border-style:dashed;border-color:var(--soft)}
+.scroll{overflow-x:auto}
+</style>
+</head>
+<body>
+<main>
+<p class="green">Inside Next Gen Systems · Lab 4 · <a href="index.html">All labs</a></p>
+<h1>Why AI needs GPUs</h1>
+<p>Race the two chips inside your own computer: the processor (CPU) and the graphics chip (GPU). Same multiplication, bigger and bigger. Nothing leaves this computer.</p>
+
+<section>
+<h2>1. Predict</h2>
+<label for="guess">On the biggest grid, 2,048 by 2,048, how many times faster will your graphics chip be?</label>
+<div class="row"><input id="guess" type="number" min="0.1" step="any" inputmode="decimal"><button id="lock">Lock in my guess</button></div>
+<p id="err" class="err" aria-live="polite"></p>
+</section>
+<section>
+<h2>2. Run</h2>
+<p>Each test multiplies two square grids of random numbers. The processor uses all its cores and its fast instructions, through the same engine that ran the model in Lab 1 (a download of about 13 MB).</p>
+<div class="row"><button id="run" disabled>Start the race</button></div>
+<p id="status" class="soft" aria-live="polite" style="margin-top:10px">Lock in a guess first.</p>
+<div class="scroll"><table id="table" hidden><thead><tr><th>Grid size</th><th>CPU</th><th>GPU</th><th>Winner</th></tr></thead><tbody></tbody></table></div>
+<p id="verdict" style="margin-top:14px"></p>
+</section>
+<section id="breakBox" hidden>
+<h2>3. Break it</h2>
+<p>Now starve it. In the first job, every number fetched from memory is used thousands of times. In the second, each number in a 256 MB grid is fetched, used once, and thrown away. That's close to what writing one token at a time does.</p>
+<div class="row"><button id="starve">Starve the graphics chip</button></div>
+<p id="starveStatus" class="soft" aria-live="polite" style="margin-top:10px"></p>
+<div class="stats" id="starveStats" hidden><div><span class="num green" id="sUse"></span>billion multiplications a second, numbers reused</div><div><span class="num amber" id="sOnce"></span>billion a second, numbers used once</div><div><span class="num" id="sBw"></span>read from memory per second</div></div>
+<p id="starveSays"></p>
+</section>
+<section id="shareBox" hidden>
+<h2>4. Share</h2>
+<p>Paste this in the comments.</p>
+<div class="out num" id="share"></div>
+<div class="row"><button id="copy">Copy my result</button><span id="copied" class="green" aria-live="polite"></span></div>
+</section>
+<p class="soft" style="margin-top:28px">Times include sending the job and getting an answer back. A web page can’t use everything a processor has: programs installed on your computer can multiply faster, on both chips. Results change with battery mode, heat and open tabs.</p>
+</main>
+<script id="workerCode" type="text/plain">
+// Loaded with import() inside a plain worker, so the page also works when it is downloaded and double-clicked.
+let ort;
+// The smallest possible model: one matrix multiplication.
+const f = (k, b) => [(k << 3) | 2, b.length, ...b], s = (t) => [...new TextEncoder().encode(t)];
+const io = (n) => [...f(1, s(n)), ...f(2, f(1, [8, 1]))];
+const model = new Uint8Array([8, 8, ...f(8, [16, 13]), ...f(7, [...f(1, [...f(1, s('A')), ...f(1, s('B')), ...f(2, s('C')), ...f(4, s('MatMul'))]), ...f(2, s('g')), ...f(11, io('A')), ...f(11, io('B')), ...f(12, io('C'))])]);
+let session, feeds;
+onmessage = async ({data}) => {
+  try {
+    if (data.type === 'load') {
+      ort = await import('https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.0-dev.20260914-8d85527a0/dist/ort.wasm.min.mjs');
+      ort.env.wasm.numThreads = 1; // each worker is one thread; the page starts one per core
+      session = await ort.InferenceSession.create(model, {executionProviders: ['wasm']});
+    }
+    else if (data.type === 'set') feeds = {A: new ort.Tensor('float32', data.a, [data.a.length / data.n, data.n]), B: new ort.Tensor('float32', data.b, [data.n, data.n])};
+    else { const r = await session.run(feeds); postMessage({head: r.C.data.slice(0, 4)}); return; }
+    postMessage({ok: true});
+  } catch (e) { postMessage({error: String(e && e.message || e)}); }
+};
+</script>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+
+// Headings only: letters stay straight, but size varies by up to 5% and spacing is slightly uneven, as in handwriting.
+document.querySelectorAll('h1, h2').forEach((h, k) => {
+  const text = h.textContent;
+  const r = (i, n) => { const v = Math.sin((k + 1) * 91.7 + i * 12.99 + n * 78.23) * 43758.5; return (v - Math.floor(v) - 0.5) * 2; };
+  const line = document.createElement('span');
+  line.setAttribute('aria-hidden', 'true');
+  let i = 0;
+  text.split(' ').forEach((word, w) => {
+    if (w) line.append(' ');
+    const box = document.createElement('span');
+    box.style.cssText = 'display:inline-block;white-space:nowrap';
+    for (const c of word) {
+      const s = document.createElement('span');
+      s.textContent = c; i++;
+      s.style.cssText = `display:inline-block;font-size:${(1 + r(i, 1) * 0.05).toFixed(3)}em;margin-right:${(r(i, 2) * 0.02).toFixed(3)}em`;
+      box.append(s);
+    }
+    line.append(box);
+  });
+  h.setAttribute('aria-label', text);
+  h.replaceChildren(line);
+});
+
+const share = (text) => { $('share').textContent = text; $('shareBox').hidden = false; $('copied').textContent = ''; };
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('share').textContent); $('copied').textContent = 'Copied'; }
+  catch { $('copied').textContent = 'Select the text and copy it by hand.'; }
+};
+
+const SIZES = [64, 128, 256, 512, 1024, 2048];
+const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
+const grid = (n, m = n) => { const a = new Float32Array(n * m); for (let i = 0; i < a.length; i++) a[i] = Math.random() - 0.5; return a; };
+let guess, dev, crew, results = {};
+$('lock').onclick = () => { guess = Number($('guess').value); if (!(guess > 0)) { $('err').textContent = 'Enter a number above zero first.'; return; } $('err').textContent = ''; $('guess').disabled = $('lock').disabled = true; $('run').disabled = false; $('status').textContent = 'Ready.'; };
+
+const say = (w, msg) => new Promise((ok, no) => { w.onmessage = ({data}) => (data.error ? no(new Error(data.error)) : ok(data)); w.onerror = (e) => no(new Error(e.message || 'the worker could not start')); w.postMessage(msg); });
+const startCrew = async () => {
+  const url = URL.createObjectURL(new Blob([$('workerCode').textContent], {type: 'text/javascript'}));
+  crew = Array.from({length: Math.min(16, navigator.hardwareConcurrency || 4)}, () => new Worker(url));
+  await say(crew[0], {type: 'load'}); await Promise.all(crew.slice(1).map((w) => say(w, {type: 'load'})));
+};
+// Try a few team sizes and keep the fastest, so the processor gets its best shot.
+const cpu = async (n, a, b) => {
+  let best = Infinity, head;
+  for (const team of new Set([1, crew.length / 2, crew.length].map(Math.ceil))) {
+    const rows = Math.ceil(n / team), squad = crew.slice(0, team);
+    await Promise.all(squad.map((w, i) => say(w, {type: 'set', n, a: a.slice(i * rows * n, (i + 1) * rows * n), b})));
+    const t = [];
+    for (let k = 0; k < 6; k++) { const s = performance.now(); const r = await Promise.all(squad.map((w) => say(w, {type: 'go'}))); t.push(performance.now() - s); head = r[0].head; }
+    best = Math.min(best, median(t.slice(1)));
+  }
+  return {ms: best, head};
+};
+
+const startGpu = async () => {
+  const ad = await navigator.gpu?.requestAdapter({powerPreference: 'high-performance'});
+  if (!ad) throw new Error('This browser has no WebGPU. Try a recent Chrome or Edge on a computer');
+  const l = ad.limits;
+  dev = await ad.requestDevice({requiredLimits: {maxStorageBufferBindingSize: l.maxStorageBufferBindingSize, maxBufferSize: l.maxBufferSize}});
+};
+const U = globalThis.GPUBufferUsage;
+const buf = (size, usage) => dev.createBuffer({size, usage});
+const upload = (d) => { const b = buf(d.byteLength, U.STORAGE | U.COPY_DST); dev.queue.writeBuffer(b, 0, d); return b; };
+// Times one or more passes, from sending the job until an answer is back in the page.
+const time = async (code, buffers, x, y, out, passes = 1, tries = 6) => {
+  const pipe = await dev.createComputePipelineAsync({layout: 'auto', compute: {module: dev.createShaderModule({code}), entryPoint: 'main'}});
+  const group = dev.createBindGroup({layout: pipe.getBindGroupLayout(0), entries: buffers.map((buffer, binding) => ({binding, resource: {buffer}}))});
+  const back = buf(16, U.MAP_READ | U.COPY_DST); await dev.queue.onSubmittedWorkDone();
+  const t = []; let head;
+  for (let k = 0; k < tries; k++) {
+    const s = performance.now(), e = dev.createCommandEncoder(), c = e.beginComputePass();
+    c.setPipeline(pipe); c.setBindGroup(0, group); for (let i = 0; i < passes; i++) c.dispatchWorkgroups(x, y); c.end();
+    e.copyBufferToBuffer(out, 0, back, 0, 16); dev.queue.submit([e.finish()]);
+    await back.mapAsync(GPUMapMode.READ); head = new Float32Array(back.getMappedRange().slice(0)); back.unmap(); t.push(performance.now() - s);
+  }
+  back.destroy();
+  return {ms: median(t.slice(1)), head};
+};
+const four = (f) => [0, 1, 2, 3].map(f).join('');
+const mulCode = (n) => `@group(0) @binding(0) var<storage, read> A: array<vec4f>; @group(0) @binding(1) var<storage, read> B: array<vec4f>; @group(0) @binding(2) var<storage, read_write> C: array<vec4f>;
+@compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) g: vec3u) {
+  let q = ${n / 4}u; let r = g.y * 4u; ${four((i) => `var o${i} = vec4f();`)}
+  for (var k = 0u; k < q; k++) { ${four((i) => `let b${i} = B[(k * 4u + ${i}u) * q + g.x]; let a${i} = A[(r + ${i}u) * q + k];`)} ${four((i) => `o${i} += a${i}.x * b0 + a${i}.y * b1 + a${i}.z * b2 + a${i}.w * b3;`)} }
+  ${four((i) => `C[(r + ${i}u) * q + g.x] = o${i};`)}
+}`;
+const gpu = async (n, a, b, passes = 1) => {
+  const A = upload(a), B = upload(b), C = buf(n * n * 4, U.STORAGE | U.COPY_SRC);
+  const r = await time(mulCode(n), [A, B, C], Math.ceil(n / 32), Math.ceil(n / 32), C, passes);
+  [A, B, C].forEach((x) => x.destroy()); return r;
+};
+const show = (ms) => (ms < 10 ? ms.toFixed(2) : ms.toFixed(ms < 100 ? 1 : 0)) + ' ms';
+$('run').onclick = async () => {
+  $('run').disabled = true; const body = $('table').tBodies[0]; body.replaceChildren(); results.race = [];
+  try {
+    $('status').textContent = 'Waking both chips…'; if (!dev) await startGpu(); if (!crew) await startCrew();
+    await gpu(256, grid(256), grid(256)); $('table').hidden = false;
+    for (const n of SIZES) {
+      $('status').textContent = 'Multiplying ' + n + ' by ' + n + '…';
+      const a = grid(n), b = grid(n), c = await cpu(n, a, b), g = await gpu(n, a, b);
+      const off = Math.max(...[0, 1, 2, 3].map((i) => Math.abs(c.head[i] - g.head[i])));
+      if (off > 0.01) throw new Error('the two chips disagreed on the answer');
+      results.race.push({n, cpu: c.ms, gpu: g.ms}); const x = c.ms / g.ms;
+      const r = body.insertRow(); [n, show(c.ms), show(g.ms), x >= 1 ? 'GPU, ' + x.toFixed(1) + '×' : 'CPU, ' + (1 / x).toFixed(1) + '×'].forEach((v) => { const d = r.insertCell(); d.className = 'num'; d.textContent = v; });
+    }
+    const end = results.race.at(-1), x = end.cpu / end.gpu, first = results.race.find((r) => r.cpu > r.gpu);
+    $('verdict').textContent = 'On the biggest grid your graphics chip was ' + x.toFixed(1) + ' times faster. You guessed ' + guess + '. ' + (first ? (first.n > SIZES[0] ? 'Below ' + first.n + ', the processor won.' : 'It won at every size.') : 'The processor won every race.');
+    $('status').textContent = 'Done.'; $('breakBox').hidden = false; result(x, first);
+  } catch (e) { $('status').textContent = e.message + '. On our laptop, the graphics chip lost on small grids and won on big ones: the numbers are in the video.'; }
+  $('run').disabled = false;
+};
+const result = (x, first, more = '') => share('Guessed ' + guess + ' times, got ' + x.toFixed(1) + '. ' + (first ? 'My graphics chip took the lead at ' + first.n + ' by ' + first.n + '.' : 'My processor won every race.') + more);
+
+const onceCode = (n) => `@group(0) @binding(0) var<storage, read> M: array<vec4f>; @group(0) @binding(1) var<storage, read> x: array<vec4f>; @group(0) @binding(2) var<storage, read_write> y: array<f32>;
+var<workgroup> part: array<f32, 64>;
+@compute @workgroup_size(64) fn main(@builtin(workgroup_id) g: vec3u, @builtin(local_invocation_index) l: u32) {
+  let q = ${n / 4}u; let row = (g.y * 256u + g.x) * q; let len = q / 64u; var s = 0.0;
+  for (var k = l * len; k < (l + 1u) * len; k++) { s += dot(M[row + k], x[k]); }
+  part[l] = s; workgroupBarrier();
+  if (l == 0u) { var t = 0.0; for (var i = 0u; i < 64u; i++) { t += part[i]; } y[g.y * 256u + g.x] = t; }
+}`;
+$('starve').onclick = async () => {
+  $('starve').disabled = true; $('starveStatus').textContent = 'Running both jobs…';
+  try {
+    const n = 2048, g = await gpu(n, grid(n), grid(n), 4), reuse = 4 * n ** 3 / g.ms / 1e6;
+    const m = 8192, passes = 8, M = upload(grid(m)), X = upload(grid(m, 1)), Y = buf(m * 4, U.STORAGE | U.COPY_SRC);
+    const o = await time(onceCode(m), [M, X, Y], 256, m / 256, Y, passes), once = passes * m * m / o.ms / 1e6; [M, X, Y].forEach((x) => x.destroy());
+    results.starve = {reuse, once, gbs: once * 4, reuseMs: g.ms, onceMs: o.ms};
+    $('sUse').textContent = reuse.toFixed(0); $('sOnce').textContent = once.toFixed(1); $('sBw').textContent = (once * 4).toFixed(0) + ' GB'; $('starveStats').hidden = false;
+    $('starveSays').textContent = 'Same chip, same kind of maths, ' + (reuse / once).toFixed(0) + ' times slower. It spent most of its time waiting for numbers to arrive.';
+    $('starveStatus').textContent = 'Done.'; const end = results.race.at(-1); result(end.cpu / end.gpu, results.race.find((r) => r.cpu > r.gpu), ' Starved of memory, it ran ' + (reuse / once).toFixed(0) + ' times slower.');
+  } catch (e) { $('starveStatus').textContent = 'Something went wrong: ' + e.message; }
+  $('starve').disabled = false;
+};
+window.results = results;
+</script>
+</body>
+</html>

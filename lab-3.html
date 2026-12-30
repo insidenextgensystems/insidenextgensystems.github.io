@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 3: How AI Knows What "It" Means</title>
+<meta name="description" content="Change one word and watch where the model looks.">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#1B1D20;--panel:#24272B;--white:#F1EDE4;--soft:#B4B8BE;--dim:#666C74;--amber:#FFB52E;--green:#56D3A3;--red:#FF9A86}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--white);font:20px/1.5 'Patrick Hand',system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:44px;line-height:1.1;font-weight:400;margin:0 0 12px}
+h2{font-size:30px;font-weight:400;margin:0 0 8px}
+p{margin:0 0 14px}
+.soft{color:var(--soft)}
+.amber{color:var(--amber)}.green{color:var(--green)}
+section{margin-top:28px;padding:22px 24px;background:var(--panel);border:2px solid var(--dim);border-radius:14px 5px 16px 4px/5px 15px 4px 14px}
+button{font:inherit;color:var(--paper);background:var(--amber);border:0;padding:8px 20px;border-radius:10px 4px 12px 5px;cursor:pointer}
+button:disabled{background:var(--dim);color:var(--white);cursor:not-allowed}
+button.plain{background:transparent;color:var(--white);border:2px solid var(--soft)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--green);outline-offset:3px}
+input,textarea{font:500 16px/1.5 'JetBrains Mono',monospace;color:var(--white);background:var(--paper);border:2px solid var(--dim);border-radius:6px;padding:8px 10px}
+input{width:120px}textarea{width:100%;min-height:76px;resize:vertical}
+label{display:block;margin-bottom:6px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px}
+.num{font-family:'JetBrains Mono',monospace;font-weight:500}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;margin:18px 0 6px}
+.stats .num{display:block;font-size:26px}
+.out{min-height:60px;margin-top:14px;padding:12px;background:var(--paper);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}
+.bar{height:10px;background:var(--paper);border-radius:5px;overflow:hidden;margin-top:12px}.bar div{height:100%;width:0;background:var(--amber)}
+svg{display:block;width:100%;height:auto;margin-top:14px}
+svg text{font:500 12px 'JetBrains Mono',monospace;fill:var(--soft)}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:18px}
+th{font-weight:400;text-align:left;color:var(--soft)}th,td{padding:8px 10px 8px 0;border-bottom:1px solid var(--dim)}
+.err{color:var(--red);min-height:1.5em;margin:8px 0 0}
+a{color:var(--green)}
+@media (max-width:480px){h1{font-size:34px}section{padding:18px 16px}}
+
+input.wide{width:100%}select{font:500 16px/1.5 'JetBrains Mono',monospace;color:var(--white);background:var(--paper);border:2px solid var(--dim);border-radius:6px;padding:8px 10px;max-width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}.chip{font:500 18px/1.3 'JetBrains Mono',monospace;background:var(--paper);border:2px solid var(--amber);border-radius:8px 3px 9px 4px;padding:6px 9px;white-space:pre;text-align:center}
+.chip small{display:block;font-size:12px;color:var(--soft)}.chip.part{border-style:dashed;border-color:var(--soft)}
+.scroll{overflow-x:auto}
+</style>
+</head>
+<body>
+<main>
+<p class="green">Inside Next Gen Systems · Lab 3 · <a href="index.html">All labs</a></p>
+<h1>How AI knows what “it” means</h1>
+<p>Watch a real language model look back at your sentence, one word at a time. It runs inside this tab, on your own processor.</p>
+
+<section>
+<h2>1. Predict</h2>
+<p>The sentence stops at “it”: <span class="amber">The car passed the man when it</span></p>
+<label for="guess">Which word does “it” look at hardest?</label>
+<div class="row"><select id="guess"><option value="">Pick one</option><option>The</option><option>car</option><option>passed</option><option>the</option><option>man</option><option>when</option></select><button id="load">Lock it in and download the model</button></div>
+<p class="soft" style="margin-top:12px">One download of about 140 MB. If you ran Lab 1 on this site, your browser may still have it.</p>
+<div class="bar" id="barWrap" hidden><div id="bar"></div></div>
+<p id="status" class="err" aria-live="polite"></p>
+</section>
+<section id="runBox" hidden>
+<h2>2. Run</h2>
+<label for="text">Sentence. The last word does the looking.</label>
+<input id="text" class="wide" value="The car passed the man when it">
+<div class="row"><button id="run">Look back</button><label for="head" style="margin:0">Show</label><select id="head"><option value="13.8">Layer 14, head 9: the pointer</option><option value="all">All 270 heads, averaged</option></select></div>
+<svg id="map" viewBox="0 0 700 300" role="img" aria-label="Where the last word looks"></svg>
+<p id="says" aria-live="polite"></p>
+</section>
+<section id="breakBox" hidden>
+<h2>3. Break it</h2>
+<p>Change <b>one</b> word and look again. Start with “it” to “he”. Then try your own nouns, and find a sentence where the pointer gets it wrong.</p>
+<div class="row" id="tries"></div>
+<div class="scroll"><table id="table"><thead><tr><th>Sentence</th><th>Looks hardest at</th><th>Share</th></tr></thead><tbody></tbody></table></div>
+</section>
+<section id="shareBox" hidden>
+<h2>4. Share</h2>
+<p>Paste this in the comments.</p>
+<div class="out num" id="share"></div>
+<div class="row"><button id="copy">Copy my result</button><span id="copied" class="green" aria-live="polite"></span></div>
+</section>
+<p class="soft" style="margin-top:28px">We picked layer 14, head 9 because it pointed to the right noun in our test sentences. The model was never told to have one. <a href="https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct">About the model</a> (Apache 2.0).</p>
+</main>
+<script id="workerCode" type="text/plain">
+// Loaded with import() inside a plain worker, so the page also works when it is downloaded and double-clicked.
+let ort;
+const REPO = 'HuggingFaceTB/SmolLM2-135M-Instruct', revision = '12fd25f77366fa6b3b4b768ec3050bf629380bac';
+const LAYERS = 30, HEADS = 9, SIZE = 64;
+let tk, session;
+const names = Array.from({length: LAYERS}, (_, l) => ['q', 'k'].map((x) => `/model/layers.${l}/attn/${x}_rotary/RotaryEmbedding/output_0`)).flat();
+// The published file doesn't report attention. These extra bytes ask it to also hand back the two ingredients (q and k) for every layer.
+const varint = (n) => { const o = []; for (; n > 127; n >>= 7) o.push((n & 127) | 128); o.push(n); return o; };
+const field = (k, b) => [(k << 3) | 2, ...varint(b.length), ...b];
+const ask = new Uint8Array(field(7, names.flatMap((n) => field(12, [...field(1, [...new TextEncoder().encode(n)]), ...field(2, field(1, [8, 1]))]))));
+const load = async () => {
+  const [lib, engine] = await Promise.all([import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2'), import('https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.0-dev.20260914-8d85527a0/dist/ort.wasm.min.mjs')]); ort = engine;
+  tk = await lib.AutoTokenizer.from_pretrained(REPO, {revision});
+  const url = `https://huggingface.co/${REPO}/resolve/${revision}/onnx/model_quantized.onnx`;
+  const cache = await globalThis.caches?.open('transformers-cache').catch(() => null);
+  let res = await cache?.match(url);
+  if (!res) {
+    const r = await fetch(url); if (!r.ok) throw new Error('download failed (' + r.status + ')');
+    const total = Number(r.headers.get('content-length')) || 137147981, parts = []; let got = 0;
+    for (const rd = r.body.getReader(); ;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length; postMessage({type: 'progress', p: got / total}); }
+    res = new Response(new Blob(parts)); await cache?.put(url, res.clone()).catch(() => {});
+  }
+  const file = new Uint8Array(await res.arrayBuffer()), bytes = new Uint8Array(file.length + ask.length);
+  bytes.set(file); bytes.set(ask, file.length);
+  session = await ort.InferenceSession.create(bytes, {executionProviders: ['wasm'], graphOptimizationLevel: 'basic'});
+};
+const look = async (text) => {
+  const ids = tk.encode(text, {add_special_tokens: false}), n = ids.length;
+  const int = (a) => new ort.Tensor('int64', BigInt64Array.from(a.map(BigInt)), [1, n]);
+  const feeds = {input_ids: int(ids), attention_mask: int(ids.map(() => 1)), position_ids: int(ids.map((_, i) => i))};
+  for (let l = 0; l < LAYERS; l++) for (const x of ['key', 'value']) feeds[`past_key_values.${l}.${x}`] = new ort.Tensor('float32', new Float32Array(0), [1, 3, 0, SIZE]);
+  const out = await session.run(feeds), heads = {}, all = Array(n).fill(0);
+  for (let l = 0; l < LAYERS; l++) for (let h = 0; h < HEADS; h++) {
+    const q = out[names[2 * l]].data, k = out[names[2 * l + 1]].data, kh = Math.floor(h / 3), i = n - 1;
+    const score = ids.map((_, j) => { let d = 0; for (let e = 0; e < SIZE; e++) d += q[i * HEADS * SIZE + h * SIZE + e] * k[j * 3 * SIZE + kh * SIZE + e]; return d / 8; });
+    const top = Math.max(...score), ex = score.map((v) => Math.exp(v - top)), sum = ex.reduce((a, b) => a + b);
+    heads[l + '.' + h] = ex.map((v) => v / sum); heads[l + '.' + h].forEach((v, j) => { all[j] += v / (LAYERS * HEADS); });
+  }
+  heads.all = all;
+  return {tokens: ids.map((i) => tk.decode([i])), heads};
+};
+onmessage = async ({data}) => {
+  try { if (data.type === 'load') { await load(); postMessage({type: 'ready'}); } else postMessage({type: 'done', ...(await look(data.text))}); }
+  catch (e) { postMessage({type: 'error', message: String(e && e.message || e)}); }
+};
+</script>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+
+// Headings only: letters stay straight, but size varies by up to 5% and spacing is slightly uneven, as in handwriting.
+document.querySelectorAll('h1, h2').forEach((h, k) => {
+  const text = h.textContent;
+  const r = (i, n) => { const v = Math.sin((k + 1) * 91.7 + i * 12.99 + n * 78.23) * 43758.5; return (v - Math.floor(v) - 0.5) * 2; };
+  const line = document.createElement('span');
+  line.setAttribute('aria-hidden', 'true');
+  let i = 0;
+  text.split(' ').forEach((word, w) => {
+    if (w) line.append(' ');
+    const box = document.createElement('span');
+    box.style.cssText = 'display:inline-block;white-space:nowrap';
+    for (const c of word) {
+      const s = document.createElement('span');
+      s.textContent = c; i++;
+      s.style.cssText = `display:inline-block;font-size:${(1 + r(i, 1) * 0.05).toFixed(3)}em;margin-right:${(r(i, 2) * 0.02).toFixed(3)}em`;
+      box.append(s);
+    }
+    line.append(box);
+  });
+  h.setAttribute('aria-label', text);
+  h.replaceChildren(line);
+});
+
+const share = (text) => { $('share').textContent = text; $('shareBox').hidden = false; $('copied').textContent = ''; };
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('share').textContent); $('copied').textContent = 'Copied'; }
+  catch { $('copied').textContent = 'Select the text and copy it by hand.'; }
+};
+
+let worker, guess, last;
+$('load').onclick = () => {
+  guess = $('guess').value; if (!guess) { $('status').textContent = 'Pick a word first.'; return; }
+  $('load').disabled = $('guess').disabled = true; $('barWrap').hidden = false; $('status').textContent = 'Getting the model…'; $('status').className = 'soft';
+  worker?.terminate();
+  worker = new Worker(URL.createObjectURL(new Blob([$('workerCode').textContent], {type: 'text/javascript'})));
+  worker.onerror = (e) => fail(e.message || 'the model code could not start');
+  worker.onmessage = ({data}) => {
+    if (data.type === 'progress') $('bar').style.width = 100 * data.p + '%';
+    else if (data.type === 'ready') { $('barWrap').hidden = true; $('status').textContent = 'The model is ready.'; $('runBox').hidden = false; go(); }
+    else if (data.type === 'done') { last = data; $('run').disabled = false; $('breakBox').hidden = false; show(true); }
+    else fail(data.message);
+  };
+  worker.postMessage({type: 'load'});
+};
+const fail = (m) => { $('status').className = 'err'; $('status').textContent = 'Something went wrong: ' + m + '. Check your connection, then try again.'; $('load').disabled = false; $('run').disabled = false; };
+const go = () => { const text = $('text').value.trim(); if (text.split(' ').length < 2) { $('says').textContent = 'Type at least two words.'; return; } if (text.length > 160) { $('says').textContent = 'Keep it under 160 characters.'; return; } $('run').disabled = true; worker.postMessage({type: 'look', text}); };
+$('run').onclick = go; $('text').onkeydown = (e) => { if (e.key === 'Enter' && !$('run').disabled) go(); }; $('head').onchange = () => last && show(false);
+const show = (add) => {
+  const {tokens, heads} = last, w = heads[$('head').value], n = tokens.length, svg = $('map');
+  const step = 680 / n, x = (i) => 10 + step * (i + 0.5); svg.replaceChildren();
+  const el = (tag, a, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in a) e.setAttribute(k, a[k]); if (text) e.textContent = text; svg.append(e); };
+  w.forEach((v, j) => {
+    if (j < n - 1 && v > 0.01) el('path', {d: `M${x(n - 1)} 205 C${x(n - 1)} ${205 - 34 * (n - 1 - j)} ${x(j)} ${205 - 34 * (n - 1 - j)} ${x(j)} 205`, fill: 'none', stroke: '#FFB52E', 'stroke-width': 1 + 16 * v, opacity: 0.35 + 0.65 * v});
+    el('text', {x: x(j), y: 230, 'text-anchor': 'middle', style: 'font-size:' + Math.min(18, step / 5) + 'px;fill:' + (j === n - 1 ? '#56D3A3' : '#F1EDE4')}, tokens[j].trim() || '·');
+    el('text', {x: x(j), y: 258, 'text-anchor': 'middle', style: 'font-size:' + Math.min(15, step / 5) + 'px'}, Math.round(100 * v) + '%');
+  });
+  const best = w.slice(0, -1).reduce((b, v, j) => (v > w[b] ? j : b), 0), me = tokens[n - 1].trim(), hit = tokens[best].trim(), pct = Math.round(100 * w[best]) + '%';
+  $('says').textContent = `“${me}” looks hardest at “${hit}”: ${pct}.`;
+  if (add) { const r = $('table').tBodies[0].insertRow(); [tokens.join(''), hit, pct].forEach((v, i) => { const c = r.insertCell(); c.textContent = v; if (i === 2) c.className = 'num'; }); }
+  share(`I guessed “${guess}”. My sentence: ${tokens.join('')} … and “${me}” looked at “${hit}”, ${pct}.`);
+};
+for (const s of ['The car passed the man when he', 'The dog followed the girl because it', 'The dog followed the girl because she', 'The nurse opened the door because it']) { const b = document.createElement('button'); b.className = 'plain'; b.textContent = s; b.onclick = () => { if ($('run').disabled) return; $('text').value = s; go(); }; $('tries').append(b); }
+</script>
+</body>
+</html>

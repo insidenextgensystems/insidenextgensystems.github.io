@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 1: Where Your Prompt Actually Goes</title>
+<meta name="description" content="Run a real language model in your browser and time every word.">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#1B1D20;--panel:#24272B;--white:#F1EDE4;--soft:#B4B8BE;--dim:#666C74;--amber:#FFB52E;--green:#56D3A3;--red:#FF9A86}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--white);font:20px/1.5 'Patrick Hand',system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:44px;line-height:1.1;font-weight:400;margin:0 0 12px}
+h2{font-size:30px;font-weight:400;margin:0 0 8px}
+p{margin:0 0 14px}
+.soft{color:var(--soft)}
+.amber{color:var(--amber)}.green{color:var(--green)}
+section{margin-top:28px;padding:22px 24px;background:var(--panel);border:2px solid var(--dim);border-radius:14px 5px 16px 4px/5px 15px 4px 14px}
+button{font:inherit;color:var(--paper);background:var(--amber);border:0;padding:8px 20px;border-radius:10px 4px 12px 5px;cursor:pointer}
+button:disabled{background:var(--dim);color:var(--white);cursor:not-allowed}
+button.plain{background:transparent;color:var(--white);border:2px solid var(--soft)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--green);outline-offset:3px}
+input,textarea{font:500 16px/1.5 'JetBrains Mono',monospace;color:var(--white);background:var(--paper);border:2px solid var(--dim);border-radius:6px;padding:8px 10px}
+input{width:120px}textarea{width:100%;min-height:76px;resize:vertical}
+label{display:block;margin-bottom:6px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px}
+.num{font-family:'JetBrains Mono',monospace;font-weight:500}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;margin:18px 0 6px}
+.stats .num{display:block;font-size:26px}
+.out{min-height:60px;margin-top:14px;padding:12px;background:var(--paper);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}
+.bar{height:10px;background:var(--paper);border-radius:5px;overflow:hidden;margin-top:12px}.bar div{height:100%;width:0;background:var(--amber)}
+svg{display:block;width:100%;height:auto;margin-top:14px}
+svg text{font:500 12px 'JetBrains Mono',monospace;fill:var(--soft)}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:18px}
+th{font-weight:400;text-align:left;color:var(--soft)}th,td{padding:8px 10px 8px 0;border-bottom:1px solid var(--dim)}
+.err{color:var(--red);min-height:1.5em;margin:8px 0 0}
+a{color:var(--green)}
+@media (max-width:480px){h1{font-size:34px}section{padding:18px 16px}}
+</style>
+</head>
+<body>
+<main>
+<p class="green">Inside Next Gen Systems · Lab 1 · <a href="index.html">All labs</a></p>
+<h1>Where your prompt actually goes</h1>
+<p>You're about to run a real language model inside this browser tab, on your own processor. No graphics card, no account. After the download, your prompts never leave this computer.</p>
+
+<section>
+<h2>1. Predict</h2>
+<label for="guess">How many tokens per second will your computer manage? A token is a word or a piece of one.</label>
+<div class="row"><input id="guess" type="number" min="0.1" step="any" inputmode="decimal" aria-describedby="guessErr"><button id="lock">Lock in my guess</button></div>
+<p id="guessErr" class="err" aria-live="polite"></p>
+</section>
+
+<section>
+<h2>2. Run</h2>
+<p>The model is SmolLM2, with 135 million learned numbers. That's tiny, so expect wrong answers. We're here to watch it work, not to trust it.</p>
+<p class="soft">One download of about 140 MB, plus the code that runs it. Best on Wi-Fi.</p>
+<div class="row"><button id="load" disabled>Download the model</button></div>
+<div class="bar" id="barWrap" hidden><div id="bar"></div></div>
+<p id="status" class="soft" aria-live="polite" style="margin-top:10px">Lock in a guess first.</p>
+<div id="runBox" hidden>
+<label for="prompt">Your prompt</label>
+<textarea id="prompt">Why is the sky blue?</textarea>
+<div class="row"><button id="run">Press Enter</button></div>
+<div class="out" id="out" aria-label="The model's answer"></div>
+<div id="result" hidden>
+<div class="stats">
+<div><span class="num" id="sIn"></span>tokens in</div>
+<div><span class="num" id="sTtft"></span>wait for the first token</div>
+<div><span class="num green" id="sTps"></span>tokens per second after that</div>
+<div><span class="num amber" id="sGuess"></span>your guess</div>
+</div>
+<p id="hidden"></p>
+<svg id="timeline" viewBox="0 0 700 90" role="img" aria-label="When each token arrived"></svg>
+<p class="soft">Each green line is one token arriving. The amber block is the wait before the first one: the model reading your prompt.</p>
+</div>
+</div>
+</section>
+
+<section id="breakBox" hidden>
+<h2>3. Break it</h2>
+<p>Same question, but with more and more text in front of it. Before you click: which number will suffer, the first wait or the speed afterwards?</p>
+<div class="row"><button id="breakBtn">Send three longer prompts</button></div>
+<p id="breakStatus" class="soft" aria-live="polite" style="margin-top:10px"></p>
+<table id="breakTable" hidden><thead><tr><th>Tokens in</th><th>First wait</th><th>Tokens per second</th></tr></thead><tbody></tbody></table>
+<p id="verdict" style="margin-top:14px"></p>
+</section>
+
+<section id="shareBox" hidden>
+<h2>4. Share</h2>
+<p>Paste this in the comments. Seeing different computers side by side is the fun part.</p>
+<div class="out num" id="share"></div>
+<div class="row"><button id="copy">Copy my result</button><span id="copied" class="green" aria-live="polite"></span></div>
+</section>
+
+<p class="soft" style="margin-top:28px">Results change with your processor, browser, battery mode and open tabs. Run it twice. <a href="https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct">About the model</a> (Apache 2.0).</p>
+</main>
+
+<script id="workerCode" type="text/plain">
+// Loaded with import() inside a plain worker, so the page also works when it is downloaded and double-clicked.
+let gen, TextStreamer;
+const run = async ({messages, max}) => {
+  const ids = gen.tokenizer.apply_chat_template(messages, {add_generation_prompt: true, return_dict: false, tokenize: true});
+  const inTokens = ids.dims ? ids.dims.at(-1) : ids.length;
+  const own = gen.tokenizer.encode(messages.at(-1).content, {add_special_tokens: false}).length;
+  const times = [];
+  const start = performance.now();
+  const streamer = new TextStreamer(gen.tokenizer, {
+    skip_prompt: true,
+    token_callback_function: () => { times.push(performance.now() - start); },
+    callback_function: (text) => postMessage({type: 'text', text}),
+  });
+  await gen(messages, {max_new_tokens: max, do_sample: false, streamer});
+  return {inTokens, own, times};
+};
+onmessage = async ({data}) => {
+  try {
+    if (data.type === 'load') {
+      const lib = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2'); TextStreamer = lib.TextStreamer;
+      gen = await lib.pipeline('text-generation', 'HuggingFaceTB/SmolLM2-135M-Instruct', {
+        revision: '12fd25f77366fa6b3b4b768ec3050bf629380bac', device: 'wasm', dtype: 'q8',
+        progress_callback: (p) => { if (p.status === 'progress' && /onnx/.test(p.file || '')) postMessage({type: 'progress', loaded: p.loaded, total: p.total}); },
+      });
+      await gen([{role: 'user', content: 'Hi'}], {max_new_tokens: 2, do_sample: false});
+      postMessage({type: 'ready'});
+    } else {
+      postMessage({type: 'done', ...(await run(data))});
+    }
+  } catch (e) { postMessage({type: 'error', message: String(e && e.message || e)}); }
+};
+</script>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+
+// Headings only: letters stay straight, but size varies by up to 5% and spacing is slightly uneven, as in handwriting.
+document.querySelectorAll('h1, h2').forEach((h, k) => {
+  const text = h.textContent;
+  const r = (i, n) => { const v = Math.sin((k + 1) * 91.7 + i * 12.99 + n * 78.23) * 43758.5; return (v - Math.floor(v) - 0.5) * 2; };
+  const line = document.createElement('span');
+  line.setAttribute('aria-hidden', 'true');
+  let i = 0;
+  text.split(' ').forEach((word, w) => {
+    if (w) line.append(' ');
+    const box = document.createElement('span');
+    box.style.cssText = 'display:inline-block;white-space:nowrap';
+    for (const c of word) {
+      const s = document.createElement('span');
+      s.textContent = c; i++;
+      s.style.cssText = `display:inline-block;font-size:${(1 + r(i, 1) * 0.05).toFixed(3)}em;margin-right:${(r(i, 2) * 0.02).toFixed(3)}em`;
+      box.append(s);
+    }
+    line.append(box);
+  });
+  h.setAttribute('aria-label', text);
+  h.replaceChildren(line);
+});
+const secs = (ms) => (ms / 1000).toFixed(2) + ' s';
+let guess, worker, pending, onText = () => {}, last;
+
+$('lock').onclick = () => {
+  const v = Number($('guess').value);
+  if (!(v > 0)) { $('guessErr').textContent = 'Enter a number above zero first.'; return; }
+  guess = v; $('guessErr').textContent = '';
+  $('guess').disabled = $('lock').disabled = true;
+  $('lock').textContent = 'Locked in';
+  $('load').disabled = false;
+  $('status').textContent = 'Ready to download.';
+};
+$('guess').oninput = () => { $('guessErr').textContent = ''; };
+
+const fail = (message) => {
+  $('status').textContent = 'Something went wrong: ' + message + ' Check your connection, then try again.';
+  $('load').disabled = false; $('barWrap').hidden = true;
+  if (pending) { pending.reject(new Error(message)); pending = null; }
+};
+
+$('load').onclick = () => {
+  $('load').disabled = true; $('barWrap').hidden = false;
+  $('status').textContent = 'Downloading the model…';
+  worker?.terminate();
+  worker = new Worker(URL.createObjectURL(new Blob([$('workerCode').textContent], {type: 'text/javascript'})));
+  worker.onerror = (e) => fail(e.message || 'the model code could not start.');
+  worker.onmessage = ({data}) => {
+    if (data.type === 'progress' && data.total) {
+      const p = Math.min(100, 100 * data.loaded / data.total);
+      $('bar').style.width = p + '%';
+      if (p >= 100) $('status').textContent = 'Getting the model ready…';
+    } else if (data.type === 'ready') {
+      $('status').textContent = 'The model is on your computer and ready.';
+      $('load').hidden = $('barWrap').hidden = true; $('runBox').hidden = false;
+    } else if (data.type === 'text') onText(data.text);
+    else if (data.type === 'done') { pending.resolve(data); pending = null; }
+    else if (data.type === 'error') fail(data.message);
+  };
+  worker.postMessage({type: 'load'});
+};
+
+const ask = async (content, max) => {
+  const r = await new Promise((resolve, reject) => {
+    pending = {resolve, reject};
+    worker.postMessage({type: 'run', messages: [{role: 'user', content}], max});
+  });
+  const n = r.times.length;
+  if (n < 2) throw new Error('The answer was too short to time. Try another prompt.');
+  return {...r, ttft: r.times[0], tps: (n - 1) / ((r.times[n - 1] - r.times[0]) / 1000)};
+};
+
+const busy = (on) => { $('run').disabled = $('breakBtn').disabled = on; };
+
+const drawTimeline = ({times, ttft}) => {
+  const svg = $('timeline'), end = times.at(-1), x = (t) => 10 + 680 * t / end;
+  const el = (tag, attrs, text) => {
+    const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text) e.textContent = text;
+    svg.append(e);
+  };
+  svg.replaceChildren();
+  el('rect', {x: 10, y: 14, width: x(ttft) - 10, height: 44, fill: '#FFB52E'});
+  times.forEach((t) => el('line', {x1: x(t), x2: x(t), y1: 14, y2: 58, stroke: '#56D3A3', 'stroke-width': 2}));
+  el('text', {x: 10, y: 80}, '0 s');
+  el('text', {x: 690, y: 80, 'text-anchor': 'end'}, secs(end));
+};
+
+const showShare = (extra = '') => {
+  const cores = navigator.hardwareConcurrency;
+  $('share').textContent = `Guessed ${guess}, got ${last.tps.toFixed(1)} tokens per second. First token after ${secs(last.ttft)}.${extra}${cores ? ` (${cores} CPU threads)` : ''}`;
+  $('shareBox').hidden = false;
+};
+
+$('run').onclick = async () => {
+  const text = $('prompt').value.trim();
+  if (!text) { $('out').textContent = 'Type a prompt first.'; return; }
+  busy(true); $('out').textContent = '';
+  onText = (t) => { $('out').textContent += t; };
+  try {
+    last = await ask(text, 64);
+    $('sIn').textContent = last.inTokens; $('sTtft').textContent = secs(last.ttft);
+    $('sTps').textContent = last.tps.toFixed(1); $('sGuess').textContent = guess;
+    $('result').hidden = $('breakBox').hidden = false;
+    $('hidden').textContent = `Your words were only ${last.own} tokens. The other ${last.inTokens - last.own} are a wrapper you never typed, including the line “You are a helpful AI assistant named SmolLM, trained by Hugging Face”.`;
+    drawTimeline(last); showShare();
+  } catch (e) { $('out').textContent = e.message; }
+  busy(false);
+};
+
+const FILLER = 'The restaurant opened early and the cooks began to chop, stir and taste while the first guests found their seats. ';
+$('breakBtn').onclick = async () => {
+  busy(true); onText = () => {};
+  const body = $('breakTable').tBodies[0]; body.replaceChildren(); $('breakTable').hidden = false; $('verdict').textContent = '';
+  const rows = [];
+  try {
+    for (const n of [2, 6, 18]) {
+      $('breakStatus').textContent = `Sending prompt ${rows.length + 1} of 3…`;
+      const r = await ask(FILLER.repeat(n) + 'Why is the sky blue?', 24);
+      rows.push(r);
+      const tr = body.insertRow();
+      [r.inTokens, secs(r.ttft), r.tps.toFixed(1)].forEach((v) => { const c = tr.insertCell(); c.className = 'num'; c.textContent = v; });
+    }
+    const a = rows[0], b = rows.at(-1), wait = b.ttft / a.ttft, slow = a.tps / b.tps;
+    $('verdict').textContent = `With ${(b.inTokens / a.inTokens).toFixed(1)} times more text, the first wait grew ${wait.toFixed(1)} times. The speed afterwards ` + (slow > 1.05 ? `dropped ${slow.toFixed(1)} times.` : 'barely changed.');
+    showShare(` With a ${b.inTokens}-token prompt, the first wait was ${secs(b.ttft)}.`);
+    $('breakStatus').textContent = 'Done.';
+  } catch (e) { $('breakStatus').textContent = e.message; }
+  busy(false);
+};
+
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('share').textContent); $('copied').textContent = 'Copied'; }
+  catch { $('copied').textContent = 'Select the text and copy it by hand.'; }
+};
+</script>
+</body>
+</html>

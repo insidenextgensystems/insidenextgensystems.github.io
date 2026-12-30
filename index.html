@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The labs: Inside Next Gen Systems</title>
+<meta name="description" content="Free hands-on labs that run real AI in your own browser.">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#1B1D20;--panel:#24272B;--white:#F1EDE4;--soft:#B4B8BE;--dim:#666C74;--amber:#FFB52E;--green:#56D3A3;--red:#FF9A86}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--white);font:20px/1.5 'Patrick Hand',system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:44px;line-height:1.1;font-weight:400;margin:0 0 12px}
+h2{font-size:30px;font-weight:400;margin:0 0 8px}
+p{margin:0 0 14px}
+.soft{color:var(--soft)}
+.amber{color:var(--amber)}.green{color:var(--green)}
+section{margin-top:28px;padding:22px 24px;background:var(--panel);border:2px solid var(--dim);border-radius:14px 5px 16px 4px/5px 15px 4px 14px}
+button{font:inherit;color:var(--paper);background:var(--amber);border:0;padding:8px 20px;border-radius:10px 4px 12px 5px;cursor:pointer}
+button:disabled{background:var(--dim);color:var(--white);cursor:not-allowed}
+button.plain{background:transparent;color:var(--white);border:2px solid var(--soft)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--green);outline-offset:3px}
+input,textarea{font:500 16px/1.5 'JetBrains Mono',monospace;color:var(--white);background:var(--paper);border:2px solid var(--dim);border-radius:6px;padding:8px 10px}
+input{width:120px}textarea{width:100%;min-height:76px;resize:vertical}
+label{display:block;margin-bottom:6px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px}
+.num{font-family:'JetBrains Mono',monospace;font-weight:500}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;margin:18px 0 6px}
+.stats .num{display:block;font-size:26px}
+.out{min-height:60px;margin-top:14px;padding:12px;background:var(--paper);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}
+.bar{height:10px;background:var(--paper);border-radius:5px;overflow:hidden;margin-top:12px}.bar div{height:100%;width:0;background:var(--amber)}
+svg{display:block;width:100%;height:auto;margin-top:14px}
+svg text{font:500 12px 'JetBrains Mono',monospace;fill:var(--soft)}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:18px}
+th{font-weight:400;text-align:left;color:var(--soft)}th,td{padding:8px 10px 8px 0;border-bottom:1px solid var(--dim)}
+.err{color:var(--red);min-height:1.5em;margin:8px 0 0}
+a{color:var(--green)}
+@media (max-width:480px){h1{font-size:34px}section{padding:18px 16px}}
+</style>
+</head>
+<body>
+<main>
+<p class="green">Inside Next Gen Systems</p>
+<h1>The labs</h1>
+<p>One lab for each episode. Guess first, run it, then try to break it. Everything runs on your own computer: no account, nothing to install.</p>
+<p class="soft">You need the internet for the downloads. A computer works better than a phone.</p>
+<section>
+<h2>1. Where your prompt actually goes</h2>
+<p>Run a real language model in your browser and time every word.</p>
+<p class="soft">Downloads about 140 MB.</p>
+<p><a href="lab-1.html" aria-label="Open lab 1">Open lab 1</a></p>
+</section>
+<section>
+<h2>2. Why AI doesn't see words</h2>
+<p>Cut your own name, or anything else, into the pieces an AI gets.</p>
+<p class="soft">Downloads about 2 MB.</p>
+<p><a href="lab-2.html" aria-label="Open lab 2">Open lab 2</a></p>
+</section>
+<section>
+<h2>3. How AI knows what “it” means</h2>
+<p>Change one word and watch where the model looks.</p>
+<p class="soft">Downloads about 140 MB.</p>
+<p><a href="lab-3.html" aria-label="Open lab 3">Open lab 3</a></p>
+</section>
+<section>
+<h2>4. Why AI needs GPUs</h2>
+<p>Race your computer's two chips, then starve the winner.</p>
+<p class="soft">Downloads about 13 MB. Needs a recent Chrome or Edge.</p>
+<p><a href="lab-4.html" aria-label="Open lab 4">Open lab 4</a></p>
+</section>
+<p id="offline" style="margin-top:28px" hidden>Want your own copy? <a href="inside-next-gen-systems-labs.zip" download>Download all the labs</a>, unzip the folder and open index.html. You still need the internet for the models.</p>
+</main>
+<script type="module">
+// Headings only: letters stay straight, but size varies by up to 5% and spacing is slightly uneven, as in handwriting.
+document.querySelectorAll('h1, h2').forEach((h, k) => {
+  const text = h.textContent;
+  const r = (i, n) => { const v = Math.sin((k + 1) * 91.7 + i * 12.99 + n * 78.23) * 43758.5; return (v - Math.floor(v) - 0.5) * 2; };
+  const line = document.createElement('span');
+  line.setAttribute('aria-hidden', 'true');
+  let i = 0;
+  text.split(' ').forEach((word, w) => {
+    if (w) line.append(' ');
+    const box = document.createElement('span');
+    box.style.cssText = 'display:inline-block;white-space:nowrap';
+    for (const c of word) {
+      const s = document.createElement('span');
+      s.textContent = c; i++;
+      s.style.cssText = `display:inline-block;font-size:${(1 + r(i, 1) * 0.05).toFixed(3)}em;margin-right:${(r(i, 2) * 0.02).toFixed(3)}em`;
+      box.append(s);
+    }
+    line.append(box);
+  });
+  h.setAttribute('aria-label', text);
+  h.replaceChildren(line);
+});
+// Only the website offers the download; the downloaded copy doesn't need it.
+if (location.protocol !== 'file:') document.getElementById('offline').hidden = false;
+</script>
+</body>
+</html>

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 2: Why AI Doesn't See Words</title>
+<meta name="description" content="Cut your own name, or anything else, into the pieces an AI gets.">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#1B1D20;--panel:#24272B;--white:#F1EDE4;--soft:#B4B8BE;--dim:#666C74;--amber:#FFB52E;--green:#56D3A3;--red:#FF9A86}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--white);font:20px/1.5 'Patrick Hand',system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:44px;line-height:1.1;font-weight:400;margin:0 0 12px}
+h2{font-size:30px;font-weight:400;margin:0 0 8px}
+p{margin:0 0 14px}
+.soft{color:var(--soft)}
+.amber{color:var(--amber)}.green{color:var(--green)}
+section{margin-top:28px;padding:22px 24px;background:var(--panel);border:2px solid var(--dim);border-radius:14px 5px 16px 4px/5px 15px 4px 14px}
+button{font:inherit;color:var(--paper);background:var(--amber);border:0;padding:8px 20px;border-radius:10px 4px 12px 5px;cursor:pointer}
+button:disabled{background:var(--dim);color:var(--white);cursor:not-allowed}
+button.plain{background:transparent;color:var(--white);border:2px solid var(--soft)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--green);outline-offset:3px}
+input,textarea{font:500 16px/1.5 'JetBrains Mono',monospace;color:var(--white);background:var(--paper);border:2px solid var(--dim);border-radius:6px;padding:8px 10px}
+input{width:120px}textarea{width:100%;min-height:76px;resize:vertical}
+label{display:block;margin-bottom:6px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px}
+.num{font-family:'JetBrains Mono',monospace;font-weight:500}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;margin:18px 0 6px}
+.stats .num{display:block;font-size:26px}
+.out{min-height:60px;margin-top:14px;padding:12px;background:var(--paper);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}
+.bar{height:10px;background:var(--paper);border-radius:5px;overflow:hidden;margin-top:12px}.bar div{height:100%;width:0;background:var(--amber)}
+svg{display:block;width:100%;height:auto;margin-top:14px}
+svg text{font:500 12px 'JetBrains Mono',monospace;fill:var(--soft)}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:18px}
+th{font-weight:400;text-align:left;color:var(--soft)}th,td{padding:8px 10px 8px 0;border-bottom:1px solid var(--dim)}
+.err{color:var(--red);min-height:1.5em;margin:8px 0 0}
+a{color:var(--green)}
+@media (max-width:480px){h1{font-size:34px}section{padding:18px 16px}}
+
+input.wide{width:100%}select{font:500 16px/1.5 'JetBrains Mono',monospace;color:var(--white);background:var(--paper);border:2px solid var(--dim);border-radius:6px;padding:8px 10px;max-width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}.chip{font:500 18px/1.3 'JetBrains Mono',monospace;background:var(--paper);border:2px solid var(--amber);border-radius:8px 3px 9px 4px;padding:6px 9px;white-space:pre;text-align:center}
+.chip small{display:block;font-size:12px;color:var(--soft)}.chip.part{border-style:dashed;border-color:var(--soft)}
+.scroll{overflow-x:auto}
+#table td:first-child{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<p class="green">Inside Next Gen Systems · Lab 2 · <a href="index.html">All labs</a></p>
+<h1>Why AI doesn't see words</h1>
+<p>See your own words the way an AI receives them: cut into pieces, and swapped for numbers. This is the real cutter from SmolLM2, the small model used in the video. Your text never leaves this computer.</p>
+
+<section>
+<h2>1. Predict</h2>
+<label for="name">Your first name</label>
+<input id="name" class="wide" autocomplete="off" maxlength="40">
+<label for="guess" style="margin-top:12px">How many pieces will it be cut into?</label>
+<div class="row"><input id="guess" type="number" min="1" step="1" inputmode="numeric"><button id="cut">Cut it</button></div>
+<p id="err" class="err" aria-live="polite"></p>
+<div class="chips" id="nameChips"></div>
+<p id="nameSays" style="margin-top:12px"></p>
+</section>
+<section id="runBox" hidden>
+<h2>2. Run</h2>
+<label for="text">Type anything. It's cut again on every key.</label>
+<textarea id="text">How many r's are in strawberry?</textarea>
+<div class="stats"><div><span class="num" id="sChars"></span>characters</div><div><span class="num amber" id="sTok"></span>tokens</div><div><span class="num green" id="sPer"></span>characters per token</div></div>
+<div class="chips" id="chips"></div>
+<p class="soft" style="margin-top:12px">The small number is all the model gets. A dot (·) is a space: it belongs to the piece. A dashed box is only part of one character.</p>
+</section>
+<section id="breakBox" hidden>
+<h2>3. Break it</h2>
+<p>Find text that costs far more than it looks. Try each of these, then beat them.</p>
+<div class="row" id="tries"></div>
+<div class="scroll"><table id="table"><thead><tr><th>Text</th><th>Characters</th><th>Tokens</th></tr></thead><tbody></tbody></table></div>
+</section>
+<section id="shareBox" hidden>
+<h2>4. Share</h2>
+<p>Paste this in the comments.</p>
+<div class="out num" id="share"></div>
+<div class="row"><button id="copy">Copy my result</button><span id="copied" class="green" aria-live="polite"></span></div>
+</section>
+<p class="soft" style="margin-top:28px">Every model family has its own cutter, so other AIs will give different counts. <a href="https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct">About the model</a> (Apache 2.0).</p>
+</main>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+
+// Headings only: letters stay straight, but size varies by up to 5% and spacing is slightly uneven, as in handwriting.
+document.querySelectorAll('h1, h2').forEach((h, k) => {
+  const text = h.textContent;
+  const r = (i, n) => { const v = Math.sin((k + 1) * 91.7 + i * 12.99 + n * 78.23) * 43758.5; return (v - Math.floor(v) - 0.5) * 2; };
+  const line = document.createElement('span');
+  line.setAttribute('aria-hidden', 'true');
+  let i = 0;
+  text.split(' ').forEach((word, w) => {
+    if (w) line.append(' ');
+    const box = document.createElement('span');
+    box.style.cssText = 'display:inline-block;white-space:nowrap';
+    for (const c of word) {
+      const s = document.createElement('span');
+      s.textContent = c; i++;
+      s.style.cssText = `display:inline-block;font-size:${(1 + r(i, 1) * 0.05).toFixed(3)}em;margin-right:${(r(i, 2) * 0.02).toFixed(3)}em`;
+      box.append(s);
+    }
+    line.append(box);
+  });
+  h.setAttribute('aria-label', text);
+  h.replaceChildren(line);
+});
+
+const share = (text) => { $('share').textContent = text; $('shareBox').hidden = false; $('copied').textContent = ''; };
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('share').textContent); $('copied').textContent = 'Copied'; }
+  catch { $('copied').textContent = 'Select the text and copy it by hand.'; }
+};
+
+import {AutoTokenizer} from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
+const REPO = 'HuggingFaceTB/SmolLM2-135M-Instruct', revision = '12fd25f77366fa6b3b4b768ec3050bf629380bac';
+let tk;
+const load = async () => tk ??= await AutoTokenizer.from_pretrained(REPO, {revision});
+const count = (s) => [...new Intl.Segmenter('en', {granularity: 'grapheme'}).segment(s)].length;
+const cutUp = (s) => tk.encode(s, {add_special_tokens: false}).map((id) => ({id, text: tk.decode([id])}));
+const chips = (box, parts) => box.replaceChildren(...parts.map(({id, text}) => {
+  const part = text.includes('\ufffd'), c = document.createElement('div'), n = document.createElement('small');
+  c.className = 'chip' + (part ? ' part' : ''); c.textContent = part ? '…' : text.replace(/ /g, '·').replace(/\n/g, '↵'); n.textContent = id; c.append(n); return c;
+}));
+let name, guess, most = {word: '', n: 0};
+$('cut').onclick = async () => {
+  name = $('name').value.trim(); guess = Number($('guess').value);
+  if (!name || !(guess >= 1)) { $('err').textContent = 'Type a name and a guess first.'; return; }
+  $('err').textContent = 'Fetching the cutter (about 2 MB)…'; $('cut').disabled = true;
+  try { await load(); } catch (e) { $('err').textContent = 'Could not load it: ' + e.message + '. Check your connection, then try again.'; $('cut').disabled = false; return; }
+  $('err').textContent = ''; $('cut').disabled = false;
+  const p = cutUp(name); chips($('nameChips'), p);
+  $('nameSays').textContent = 'You guessed ' + guess + '. It took ' + p.length + (p.length === 1 ? ' piece.' : ' pieces.');
+  $('runBox').hidden = $('breakBox').hidden = false; update();
+};
+const update = () => {
+  const s = $('text').value, p = cutUp(s), n = count(s);
+  chips($('chips'), p); $('sChars').textContent = n; $('sTok').textContent = p.length; $('sPer').textContent = p.length ? (n / p.length).toFixed(1) : '0';
+  for (const w of s.split(/\s+/).filter(Boolean)) { const k = cutUp(w).length; if (k > most.n && count(w) <= 30) most = {word: w, n: k}; }
+  share('My name is cut into ' + cutUp(name).length + ' (I guessed ' + guess + '). The word that broke into the most pieces: ' + most.word + ', ' + most.n + ' tokens.');
+};
+$('text').oninput = update;
+const rows = new Set();
+for (const s of ['Why is the sky blue?', 'WHY IS THE SKY BLUE?', 'Where is the train station?', '¿Dónde está la estación de tren?', 'रेलवे स्टेशन कहाँ है?', '1234567', 'supercalifragilisticexpialidocious', '👨‍👩‍👧‍👦']) {
+  const b = document.createElement('button'); b.className = 'plain'; b.textContent = s;
+  b.onclick = () => { $('text').value = s; update(); if (rows.has(s)) return; rows.add(s); const r = $('table').tBodies[0].insertRow(); [s, count(s), cutUp(s).length].forEach((v, i) => { const c = r.insertCell(); c.textContent = v; if (i) c.className = 'num'; }); };
+  $('tries').append(b);
+}
+</script>
+</body>
+</html>
